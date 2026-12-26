@@ -34,6 +34,7 @@ struct IslandView: View {
     static let borderWidth: CGFloat = 2
 
     let model: IslandModel
+    let onSelect: (IslandItem) -> Void
 
     var body: some View {
         let shape = UnevenRoundedRectangle(
@@ -86,7 +87,8 @@ struct IslandView: View {
     private var rows: some View {
         VStack(spacing: 0) {
             ForEach(model.items.prefix(IslandModel.maxRows)) { item in
-                AgentRow(item: item)
+                Button { onSelect(item) } label: { AgentRow(item: item) }
+                    .buttonStyle(RowButtonStyle())
             }
             if model.hiddenCount > 0 {
                 Text("+\(model.hiddenCount) more")
@@ -97,6 +99,20 @@ struct IslandView: View {
         }
         .padding(.horizontal, 8)
         .transition(.opacity)
+    }
+}
+
+private struct RowButtonStyle: ButtonStyle {
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                .white.opacity(configuration.isPressed ? 0.24 : isHovered ? 0.14 : 0),
+                in: .rect(cornerRadius: 12, style: .continuous)
+            )
+            .contentShape(.rect)
+            .onHover { isHovered = $0 }
     }
 }
 

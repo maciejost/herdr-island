@@ -20,6 +20,11 @@ final class IslandPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
+/// The panel is never key, so without this the first click would be swallowed.
+final class IslandHostingView: NSHostingView<IslandView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = IslandModel()
@@ -31,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var wasInside = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let host = NSHostingView(rootView: IslandView(model: model))
+        let host = IslandHostingView(rootView: IslandView(model: model) { [weak self] in self?.visit($0) })
         host.safeAreaRegions = []
         host.sizingOptions = []
         panel.contentView = host
@@ -59,6 +64,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    private func visit(_ item: IslandItem) {
+        let client = client
+        Task {
+            do {
+                try await Task.detached { try client.focus(paneId: item.paneId) }.value
+                TerminalApp.bringToFront()
+            } catch {
+                NSSound.beep()
+            }
         }
     }
 

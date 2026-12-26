@@ -38,6 +38,10 @@ public struct Snapshot: Decodable, Sendable {
     }
 }
 
+public struct HerdrError: Error {
+    public var code: String
+}
+
 public struct HerdrClient: Sendable {
     public let socketPath: String
 
@@ -50,6 +54,17 @@ public struct HerdrClient: Sendable {
 
     public func snapshot() throws -> Snapshot {
         try Snapshot.decode(response: request("session.snapshot"))
+    }
+
+    public func focus(paneId: String) throws {
+        struct Response: Decodable {
+            struct Failure: Decodable { var code: String }
+            var error: Failure?
+        }
+        let response = try request("agent.focus", params: ["target": paneId])
+        if let error = try JSONDecoder().decode(Response.self, from: response).error {
+            throw HerdrError(code: error.code)
+        }
     }
 
     /// Herdr answers one request per connection with one line of JSON.
