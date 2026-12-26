@@ -15,6 +15,7 @@ public struct IslandItem: Identifiable, Equatable, Sendable {
     public var detail: String
     /// When the phase began, or nil if it was already under way when we started watching.
     public var since: Date?
+    public var subagents: [Subagent] = []
 }
 
 /// Turns successive snapshots into the agents worth showing.
@@ -34,7 +35,7 @@ public struct AgentTracker: Sendable {
 
     public init() {}
 
-    public mutating func update(_ snapshot: Snapshot, now: Date) -> [IslandItem] {
+    public mutating func update(_ snapshot: Snapshot, subagents: [String: [Subagent]] = [:], now: Date) -> [IslandItem] {
         let workspaces = Dictionary(snapshot.workspaces.map { ($0.workspaceId, $0.label) }, uniquingKeysWith: { a, _ in a })
         var next: [String: Entry] = [:]
         var items: [IslandItem] = []
@@ -52,6 +53,8 @@ public struct AgentTracker: Sendable {
             )
             if previous?.status != agent.agentStatus { entry.since = hasBaseline ? now : nil }
 
+            let running = agent.agentSession.flatMap { subagents[$0.value] } ?? []
+            let active = running.filter(\.isActive)
             var since = entry.since
             let phase: Phase?
             switch agent.agentStatus {
@@ -64,8 +67,14 @@ public struct AgentTracker: Sendable {
             case "idle", "done":
                 if let previous, Self.completed(previous, agent) { entry.doneAt = now }
                 let isRecent = entry.doneAt.map { now.timeIntervalSince($0) < Self.doneDuration } ?? false
-                phase = isRecent ? .done : nil
-                since = entry.doneAt
+                if !active.isEmpty {
+                    // Waiting for background subagents, so neither done nor quiet.
+                    phase = .working
+                    since = active.map(\.startedAt).min()
+                } else {
+                    phase = isRecent ? .done : nil
+                    since = entry.doneAt
+                }
             default:
                 phase = nil
             }
@@ -79,7 +88,8 @@ public struct AgentTracker: Sendable {
                     phase: phase,
                     title: Self.title(agent, workspace: workspace),
                     detail: Self.detail(agent, workspace: workspace),
-                    since: since
+                    since: since,
+                    subagents: running
                 ))
             }
         }

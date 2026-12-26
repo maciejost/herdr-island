@@ -30,6 +30,8 @@ extension Phase {
 struct IslandView: View {
     static let wingWidth: CGFloat = 84
     static let rowHeight: CGFloat = 46
+    static let subagentHeight: CGFloat = 20
+    static let subagentPadding: CGFloat = 6
     static let footerHeight: CGFloat = 20
     static let borderWidth: CGFloat = 2
 
@@ -120,6 +122,24 @@ private struct AgentRow: View {
     let item: IslandItem
 
     var body: some View {
+        VStack(spacing: 0) {
+            agent.frame(height: IslandView.rowHeight)
+            ForEach(item.visibleSubagents) { SubagentLine(subagent: $0) }
+            if item.hiddenSubagentCount > 0 {
+                Text("+\(item.hiddenSubagentCount) more")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 26 + 14)
+                    .frame(height: IslandView.subagentHeight)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: item.rowHeight, alignment: .top)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var agent: some View {
         HStack(spacing: 10) {
             StatusIcon(phase: item.phase)
                 .font(.system(size: 13, weight: .semibold))
@@ -142,9 +162,29 @@ private struct AgentRow: View {
             }
             .fixedSize()
         }
-        .padding(.horizontal, 10)
-        .frame(height: IslandView.rowHeight)
-        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct SubagentLine: View {
+    let subagent: Subagent
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(subagent.isActive ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
+                .frame(width: 6, height: 6)
+            Text(subagent.title)
+                .foregroundStyle(.white.opacity(0.8))
+            if let kind = subagent.kind {
+                Text(kind).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            ElapsedTime(since: subagent.startedAt)
+        }
+        .font(.system(size: 11))
+        .lineLimit(1)
+        .padding(.leading, 26)
+        .frame(height: IslandView.subagentHeight)
     }
 }
 

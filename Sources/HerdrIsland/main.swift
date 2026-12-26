@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = IslandModel()
     private let panel = IslandPanel()
     private let client = HerdrClient()
+    private let scanner = SubagentScanner()
+    private var subagents: [String: [Subagent]] = [:]
+    private var lastScan = Date.distantPast
     private var tracker = AgentTracker()
     private var failures = 0
     private var hoverTimer: Timer?
@@ -54,7 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let snapshot = await Task.detached { try? client.snapshot() }.value
             if let snapshot {
                 failures = 0
-                show(tracker.update(snapshot, now: .now))
+                if Date.now.timeIntervalSince(lastScan) >= 3 {
+                    subagents = await scanner.scan(snapshot.agents, now: .now)
+                    lastScan = .now
+                }
+                show(tracker.update(snapshot, subagents: subagents, now: .now))
             } else {
                 // Ride out a single slow answer, but don't keep showing agents from a server that is gone.
                 failures += 1
